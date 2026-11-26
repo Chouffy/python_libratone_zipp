@@ -9,7 +9,8 @@ Breaking: new asyncio API, the threaded `LibratoneZipp` class is gone.
   search request (no scanning); optional subnet sweep (`auto_rediscover`, off by default)
 * Availability from the last reply; parse errors never stop the receive path
 * Group state, master/slave, stereo channel and the real playing flag from the LSSDP status (UDP 1800)
-* Source detection (Spotify, radio favorite, Bluetooth, DLNA), Bluetooth playback shown as playing
+* Source detection (Spotify, radio favorite, Bluetooth, DLNA, USB), Bluetooth playback shown as playing;
+  USB title/album/artist from the file path
 * New: audio channel (stereo/left/right), save favorite, rename, color get/set, sleep timer countdown,
   Wi-Fi network/signal, MAC, app-style link ids
 * Favorite-started callback (heart button / app / us), `add_favorite_listener`

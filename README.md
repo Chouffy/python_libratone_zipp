@@ -63,12 +63,13 @@ Notes:
 * Playback status with Spotify & Radio
     * [x] Retrieve basic playback status: play, pause, stop
     * [x] Retrieve volume
-    * [x] Retrieve current playback source (Spotify, radio favorite, Bluetooth, DLNA)
+    * [x] Retrieve current playback source (Spotify, radio favorite, Bluetooth, DLNA, USB)
     * [x] Retrieve current title, artist, album, playlist, cover
     * [x] Retrieve mute status (read-only: holding the touch panel mutes the speaker, "private mode", cmd 1285)
 * Playback with Bluetooth or USB
     * [x] Retrieve basic playback status: playing / paused (LSSDP; cmd 51 reports Bluetooth as paused)
-    * [x] Retrieve media type: Bluetooth, radio, streaming, DLNA (aux untested)
+    * [x] Retrieve media type: Bluetooth, radio, streaming, DLNA, USB (aux untested)
+    * [x] USB: title / album / artist from the file path (cmd 1538), skip and pause work as usual
     * [ ] Retrieve extended playback status: shuffle, repeat (not exposed by the speaker)
     * [ ] Set extended playback status: shuffle, repeat
 * Playback control
@@ -164,7 +165,10 @@ command|function|notes
 770 / 771 | color get / set | 1001 Pepper Black, 1002 Salty Grey, 1003 Steel Blue, 1004 Raspberry Red, 1005 Almond Brown, 1006 Icy Blue (wool covers); 2001 Cloudy Grey, 2002 Graphite Grey, 2003 Victory Red, 2004 Deep Lagoon, 2005 Sangria, 2006 Atlantic Deep, 2007 Signal, 2008 Nude, 2009 Pastel Blue (mesh covers)
 1284| fetchChargingStatus |
 1285| fetchPrivateMode | **touch-panel mute**: `1` while muted by holding the touch panel, `0` otherwise; GET and notification
-1536 - 1538 | fetchUsbCurrentPlayId / fetchUsbPlayMode / fetchUsbSongInfo |
+1536 | USB current track | uint32 LE, number of the track in play order (1, 2, ...), `0` = no stick; GET and notification
+1537 | USB play mode | `3` seen while the stick played shuffled (values not mapped yet)
+1538 | USB current file | path, e.g. `/storage/udisk0/<Artist>/<Album>/<NN Title>.flac`; notification on every track change, empty when the stick is removed
+1540 | USB stick mounted | notification only: `LABEL="..." UUID="..." TYPE="vfat"` (not in the app's command list)
 
 Still unknown (the app queries them, replies are empty or a bare value; contributions welcome):
 `260` (`0`), `288` (empty), `515` (`0`), `528` (`300`, auto-standby seconds?), `532` (`00 00`), `535` (`ff ff ff ff`),

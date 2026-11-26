@@ -78,6 +78,8 @@ class LibratoneSpeaker:
         self.group_link_id: str | None = None
         self.channel: str | None = None      # stereo / left / right
         self.source_state: bytes = b""       # cmd 10, see protocol.MODE_*
+        self.usb_file: str = ""              # cmd 1538, path of the USB file playing ('' = none)
+        self.usb_track: int | None = None    # cmd 1536
         self.lssdp_playing: bool | None = None
         self.dlna = None                     # free for the application (Home Assistant: its DLNA helper)
         self.dlna_media: dict = {}           # set by the application after starting DLNA media: title / image / artist
@@ -201,8 +203,18 @@ class LibratoneSpeaker:
         return self.dlna_media.get(key) if self.is_dlna else None
 
     @property
+    def is_usb(self) -> bool:
+        """USB source with a stick in (the mode byte stays 0x36 after the stick is removed)."""
+        return bool(self.source_state) and self.source_state[0] == p.MODE_USB and bool(self.usb_file)
+
+    def _usb(self, key: str) -> str | None:
+        return p.usb_track_info(self.usb_file)[key] if self.is_usb else None
+
+    @property
     def media_title(self) -> str | None:
         pl = self.player
+        if self.is_usb:
+            return self._usb("title")
         if self.is_dlna:
             return self._dlna("title")
         if self._has_track_info:
@@ -211,6 +223,8 @@ class LibratoneSpeaker:
 
     @property
     def media_artist(self) -> str | None:
+        if self.is_usb:
+            return self._usb("artist")
         if self.is_dlna:
             return self._dlna("artist")
         key = "play_artist" if self._has_track_info else "play_subtitle"
@@ -218,6 +232,8 @@ class LibratoneSpeaker:
 
     @property
     def media_album(self) -> str | None:
+        if self.is_usb:
+            return self._usb("album")
         return self.player.get("play_album") or None
 
     @property
@@ -242,6 +258,8 @@ class LibratoneSpeaker:
             return "Bluetooth"
         if self.is_dlna:
             return "DLNA"
+        if self.is_usb:
+            return "USB"
         pl = self.player
         ident = str(pl.get("play_identity") or "")
         for ch in self.channels:
@@ -257,6 +275,8 @@ class LibratoneSpeaker:
         """Apply a frame to the state. Returns True if anything visible changed."""
         self.last_seen = time.monotonic()
         cmd, text = frame.cmd, frame.text
+        if cmd == Cmd.USB_FILE:      # empty = stick removed, so handled before the empty-data check
+            return self._set("usb_file", text.strip())
         if not frame.data:
             return False
 
@@ -272,7 +292,14 @@ class LibratoneSpeaker:
                 changed = self._set("source_state", bytes(frame.data))
                 if changed:
                     self._recheck_lssdp()
+                    if frame.data[0] == p.MODE_USB:
+                        self.request(Cmd.USB_FILE)
                 return changed
+            if cmd == Cmd.USB_TRACK:
+                return self._set("usb_track", int.from_bytes(bytes(frame.data[:4]), "little"))
+            if cmd == Cmd.USB_MOUNTED:
+                self.request(Cmd.USB_FILE)
+                return False
             if cmd == Cmd.SOURCE_MODE:
                 self.request(Cmd.SOURCE_STATE, Cmd.PLAYER)   # mode switched: fetch the details now
                 return False

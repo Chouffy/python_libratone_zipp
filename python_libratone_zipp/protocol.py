@@ -81,6 +81,11 @@ class Cmd(IntEnum):
     COLOR = 770
     COLOR_SET = 771         # SET '<code>', e.g. 2002 (verified)
     CHARGING = 1284
+    USB_TRACK = 1536        # USB: uint32 LE, number of the current track in play order (1, 2, ...); 0 = no stick
+    USB_PLAY_MODE = 1537    # USB play mode (app: UDISK_PLAYMODE); '3' seen while shuffling
+    USB_FILE = 1538         # USB: path of the current file, e.g. /storage/udisk0/<Artist>/<Album>/<NN Title>.flac;
+                            # pushed on every track change, '' when the stick is removed
+    USB_MOUNTED = 1540      # notification when a stick is mounted: 'LABEL="..." UUID="..." TYPE="vfat"'
     PRIVATE_MODE = 1285     # '1' while muted by holding the touch panel ('private mode'), '0' otherwise; GET + notification
 
 
@@ -123,6 +128,7 @@ POLL_SLOW: tuple[Cmd, ...] = (
     Cmd.SIGNAL,
     Cmd.SSID,
     Cmd.COLOR,
+    Cmd.USB_FILE,           # also pushed on every track change
 )
 
 
@@ -205,13 +211,32 @@ def parse_lssdp(packet: bytes) -> dict[str, str] | None:
     return fields if "DeviceState" in fields else None
 
 
-# SOURCE_STATE byte 0 (from packet captures; verified on a Zipp with Spotify, radio favorites, Bluetooth and DLNA)
+# SOURCE_STATE byte 0 (from packet captures; verified on a Zipp with Spotify, radio favorites, Bluetooth, DLNA and USB)
 MODE_STREAM = 0x34      # network streaming, details in PLAYER play_type (e.g. spotify)
 MODE_RADIO = 0x3F       # radio favorite (PLAYER isFromChannel / play_identity = favorite number)
 MODE_LOCAL = 0x41       # Bluetooth or idle
 MODE_SLAVE = 0x3B       # group slave
 MODE_DLNA = 0x32        # DLNA/UPnP renderer playing (player JSON stays empty)
+MODE_USB = 0x36         # USB stick; stays set after the stick is removed (then USB_FILE is empty)
 BT_PLAYING = 0x08       # SOURCE_STATE byte 2 while Bluetooth audio plays
+
+
+def usb_track_info(path: str) -> dict[str, str | None]:
+    """Title/album/artist from a USB file path. '<Artist>/<Album>/<NN Title>.ext' is only a common layout,
+    so album/artist are taken from the folders only when there are two of them below the stick's root."""
+    parts = [x for x in path.replace("\\", "/").split("/") if x]
+    if len(parts) > 1 and parts[0] == "storage" and parts[1].startswith("udisk"):   # mount point
+        parts = parts[2:]
+    if not parts:
+        return {"title": None, "album": None, "artist": None}
+    stem = parts[-1].rsplit(".", 1)[0] if "." in parts[-1] else parts[-1]
+    title = stem.lstrip("0123456789").lstrip(" .-_") or stem      # '01 Dancing Queen' -> 'Dancing Queen'
+    folders = parts[:-1]
+    return {
+        "title": title,
+        "album": folders[-1] if folders else None,
+        "artist": folders[-2] if len(folders) >= 2 else None,
+    }
 
 
 def playing_from_lssdp(fields: dict[str, str]) -> bool | None:
