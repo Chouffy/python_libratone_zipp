@@ -82,7 +82,8 @@ class Cmd(IntEnum):
     COLOR_SET = 771         # SET '<code>', e.g. 2002 (verified)
     CHARGING = 1284
     USB_TRACK = 1536        # USB: uint32 LE, number of the current track in play order (1, 2, ...); 0 = no stick
-    USB_PLAY_MODE = 1537    # USB play mode (app: UDISK_PLAYMODE); '3' seen while shuffling
+    USB_PLAY_MODE = 1537    # USB play mode, GET/SET/notification: '0' no repeat, '2' repeat one (both verified),
+                            # '3' repeat all (default), '1' shuffle (guess); acts at the end of a track only
     USB_FILE = 1538         # USB: path of the current file, e.g. /storage/udisk0/<Artist>/<Album>/<NN Title>.flac;
                             # pushed on every track change, '' when the stick is removed
     USB_MOUNTED = 1540      # notification when a stick is mounted: 'LABEL="..." UUID="..." TYPE="vfat"'

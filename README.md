@@ -166,7 +166,7 @@ command|function|notes
 1284| fetchChargingStatus |
 1285| fetchPrivateMode | **touch-panel mute**: `1` while muted by holding the touch panel, `0` otherwise; GET and notification
 1536 | USB current track | uint32 LE, number of the track in play order (1, 2, ...), `0` = no stick; GET and notification
-1537 | USB play mode | `3` seen while the stick played shuffled (values not mapped yet)
+1537 | USB play mode | GET/SET/notification: `0` no repeat, `2` repeat one (verified), `3` repeat all (default after plug-in), `1` shuffle (guess); only acts when a track ends, "next" always wraps
 1538 | USB current file | path, e.g. `/storage/udisk0/<Artist>/<Album>/<NN Title>.flac`; notification on every track change, empty when the stick is removed
 1540 | USB stick mounted | notification only: `LABEL="..." UUID="..." TYPE="vfat"` (not in the app's command list)
 
