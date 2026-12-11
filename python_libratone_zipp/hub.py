@@ -80,6 +80,7 @@ class LibratoneHub:
         self._last_scan = 0.0
         self._missing_since: float | None = None
         self._availability: dict[int, bool] = {}
+        self._hung: dict[int, bool] = {}
         self._timers: set[asyncio.TimerHandle] = set()
 
     # ------------------------------------------------------------------ lifecycle
@@ -129,6 +130,7 @@ class LibratoneHub:
         if spk in self.speakers:
             self.speakers.remove(spk)
         self._availability.pop(id(spk), None)
+        self._hung.pop(id(spk), None)
 
     def by_host(self, host: str) -> LibratoneSpeaker | None:
         return next((s for s in self.speakers if s.host == host), None)
@@ -395,6 +397,13 @@ class LibratoneHub:
             if self._availability.get(id(spk)) != avail:
                 self._availability[id(spk)] = avail
                 _LOGGER.info("%s is now %s", spk, "available" if avail else "unavailable")
+                spk.notify()
+            hung = spk.control_unresponsive
+            if self._hung.get(id(spk), False) != hung:
+                self._hung[id(spk)] = hung
+                if hung:
+                    _LOGGER.warning("%s is on the network but its control service doesn't answer: "
+                                    "power cycle the speaker", spk)
                 spk.notify()
 
     async def _maybe_scan(self) -> None:

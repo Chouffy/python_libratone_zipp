@@ -17,6 +17,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # A speaker is "available" while it answered within this many seconds.
 AVAILABLE_TIMEOUT = 35.0
+# Control service hung: the speaker still announces itself (LSSDP) and plays Spotify/DLNA/AirPlay, but has not
+# answered on the control port for this long. Seen on two Zipps at once; only a power cycle helped.
+HUNG_AFTER = 900.0
+LSSDP_FRESH = 60.0          # LSSDP seen within this many seconds = the speaker is on the network
 
 # Pretty names for player "play_type" values; anything else is title-cased.
 SOURCE_NAMES = {
@@ -58,6 +62,8 @@ class LibratoneSpeaker:
         self.entity_id: str | None = None  # free for the application (Home Assistant: its entity_id)
 
         self.last_seen: float | None = None
+        self.last_lssdp: float | None = None     # last LSSDP status from this speaker (not a sign of life)
+        self._created = time.monotonic()
         self.version: str | None = None
         self.power: str | None = None        # raw '0' / '1' / '2'
         self.play_status: str | None = None  # playing / paused / stopped / buffering
@@ -134,6 +140,15 @@ class LibratoneSpeaker:
     @property
     def available(self) -> bool:
         return self.last_seen is not None and time.monotonic() - self.last_seen < AVAILABLE_TIMEOUT
+
+    @property
+    def control_unresponsive(self) -> bool:
+        """On the network (LSSDP) but no answer on the control port for HUNG_AFTER seconds: the speaker's
+        control service has hung (it keeps playing Spotify/DLNA/AirPlay). Only a power cycle fixes it."""
+        now = time.monotonic()
+        if self.available or self.last_lssdp is None or now - self.last_lssdp > LSSDP_FRESH:
+            return False
+        return now - (self.last_seen or self._created) >= HUNG_AFTER
 
     @property
     def display_name(self) -> str:
@@ -376,6 +391,7 @@ class LibratoneSpeaker:
 
     def apply_lssdp(self, fields: dict[str, str]) -> tuple[bool, bool]:
         """Apply an LSSDP status. Returns (group changed, anything else changed)."""
+        self.last_lssdp = time.monotonic()
         group_changed = self.apply_group(p.group_from_lssdp(fields))
         channel = p.channel_from_lssdp(fields)
         other_changed = channel is not None and self._set("channel", channel)
